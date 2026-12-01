@@ -14,7 +14,7 @@ runs:
         # https://stackoverflow.com/a/38004106
         sudo apt-get install -y apt-transport-https
 
-        apt-get update -y | true
+        apt-get update -y
         # TODO: Reenable postgresql + postgresql-contrib packages once they work again.
         apt-get install -y \
           autoconf \
