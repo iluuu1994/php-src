@@ -12,6 +12,9 @@ runs:
     - name: Setup MSSQL
       shell: pwsh
       run: .github/scripts/windows/setup-mssql.ps1
+    - name: Setup clang
+      shell: pwsh
+      run: .github/scripts/windows/setup-clang.ps1
     - name: Setup PostgreSQL
       shell: pwsh
       run: |
