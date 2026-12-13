@@ -456,13 +456,5 @@ PHP_NEW_EXTENSION([standard], m4_normalize([
 
 PHP_ADD_BUILD_DIR([$ext_builddir/libavifinfo])
 
-AC_ARG_VAR([RUSTC], [Rust compiler])
-AC_PATH_PROG([RUSTC], [rustc], [no])
-AS_VAR_IF([RUSTC], [no], [AC_MSG_FAILURE([Rust compiler not found])])
-AC_ARG_VAR([RUSTFLAGS], [Rust compiler flags])
-PHP_SUBST([RUSTC])
-PHP_SUBST([RUSTFLAGS])
-PHP_GLOBAL_OBJS="$PHP_GLOBAL_OBJS ext/standard/libquot_print_rust.a"
-
 PHP_ADD_MAKEFILE_FRAGMENT
 PHP_INSTALL_HEADERS([ext/standard/])

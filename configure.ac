@@ -128,6 +128,13 @@ AS_CASE([$ac_prog_cc_stdc], [c99|c89|no],
 PHP_DETECT_ICC
 PHP_DETECT_SUNCC
 
+AC_ARG_VAR([RUSTC], [Rust compiler])
+AC_PATH_PROG([RUSTC], [rustc], [no])
+AS_VAR_IF([RUSTC], [no], [AC_MSG_FAILURE([Rust compiler not found])])
+AC_ARG_VAR([RUSTFLAGS], [Rust compiler flags])
+PHP_SUBST([RUSTC])
+PHP_SUBST([RUSTFLAGS])
+
 AC_PROG_CPP
 AC_USE_SYSTEM_EXTENSIONS
 AC_PROG_LN_S
@@ -1828,6 +1835,10 @@ PHP_ADD_SOURCES([Zend], m4_normalize([
   ]),
   [-DZEND_ENABLE_STATIC_TSRMLS_CACHE=1 $fiber_asm_cflag])
 
+PHP_GLOBAL_OBJS="$PHP_GLOBAL_OBJS main/libphp_rust.a"
+PHP_ADD_MAKEFILE_FRAGMENT([$abs_srcdir/main/Makefile.frag],
+  [$abs_srcdir/main],
+  [main])
 PHP_ADD_MAKEFILE_FRAGMENT([$abs_srcdir/scripts/Makefile.frag],
   [$abs_srcdir/scripts],
   [scripts])

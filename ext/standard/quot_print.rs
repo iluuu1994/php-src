@@ -1,24 +1,4 @@
-#![no_std]
-
-use core::panic::PanicInfo;
-
-#[path = "../../Zend/zend_string.rs"]
-pub mod zend_string;
-
-use zend_string::{RawZendString, ZendString};
-
-unsafe extern "C" {
-    fn abort() -> !;
-}
-
-#[panic_handler]
-fn panic(_info: &PanicInfo) -> ! {
-    unsafe { abort() }
-}
-
-// Required by core even when all panics abort.
-#[no_mangle]
-pub extern "C" fn rust_eh_personality() {}
+use crate::zend_string::{RawZendString, ZendString};
 
 const FAILURE: usize = usize::MAX;
 const HEX: &[u8; 16] = b"0123456789ABCDEF";
