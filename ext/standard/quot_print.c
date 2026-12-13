@@ -12,172 +12,30 @@
    +----------------------------------------------------------------------+
  */
 
-#include <stdlib.h>
-
-#ifdef HAVE_UNISTD_H
-#include <unistd.h>
-#endif
-#include <string.h>
-#include <errno.h>
-
 #include "php.h"
 #include "quot_print.h"
 
-#include <stdio.h>
-
-/*
-*  Converting HEX char to INT value
-*/
-static char php_hex2int(int c) /* {{{ */
-{
-	if (isdigit(c)) {
-		return c - '0';
-	} else if (c >= 'A' && c <= 'F') {
-		return c - 'A' + 10;
-	} else {
-		ZEND_ASSERT(c >= 'a' && c <= 'f');
-		return c - 'a' + 10;
-	}
-}
-/* }}} */
-
-PHPAPI zend_string *php_quot_print_decode(const unsigned char *str, size_t length, int replace_us_by_ws) /* {{{ */
-{
-	size_t i;
-	unsigned const char *p1;
-	unsigned char *p2;
-	unsigned int h_nbl, l_nbl;
-
-	size_t decoded_len, buf_size;
-	zend_string *retval;
-
-	static unsigned int hexval_tbl[256] = {
-		64, 64, 64, 64, 64, 64, 64, 64, 64, 32, 16, 64, 64, 16, 64, 64,
-		64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64,
-		32, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64,
-		 0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 64, 64, 64, 64, 64, 64,
-		64, 10, 11, 12, 13, 14, 15, 64, 64, 64, 64, 64, 64, 64, 64, 64,
-		64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64,
-		64, 10, 11, 12, 13, 14, 15, 64, 64, 64, 64, 64, 64, 64, 64, 64,
-		64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64,
-		64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64,
-		64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64,
-		64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64,
-		64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64,
-		64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64,
-		64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64,
-		64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64,
-		64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64
-	};
-
-	if (replace_us_by_ws) {
-		replace_us_by_ws = '_';
-	}
-
-	i = length, p1 = str; buf_size = length;
-
-	while (i > 1 && *p1 != '\0') {
-		if (*p1 == '=') {
-			buf_size -= 2;
-			p1++;
-			i--;
-		}
-		p1++;
-		i--;
-	}
-
-	retval = zend_string_alloc(buf_size, 0);
-	i = length; p1 = str; p2 = (unsigned char*)ZSTR_VAL(retval);
-	decoded_len = 0;
-
-	while (i > 0 && *p1 != '\0') {
-		if (*p1 == '=') {
-			i--, p1++;
-			if (i == 0 || *p1 == '\0') {
-				break;
-			}
-			h_nbl = hexval_tbl[*p1];
-			if (h_nbl < 16) {
-				/* next char should be a hexadecimal digit */
-				if ((--i) == 0 || (l_nbl = hexval_tbl[*(++p1)]) >= 16) {
-					efree(retval);
-					return NULL;
-				}
-				*(p2++) = (h_nbl << 4) | l_nbl, decoded_len++;
-				i--, p1++;
-			} else if (h_nbl < 64) {
-				/* soft line break */
-				while (h_nbl == 32) {
-					if (--i == 0 || (h_nbl = hexval_tbl[*(++p1)]) == 64) {
-						efree(retval);
-						return NULL;
-					}
-				}
-				if (p1[0] == '\r' && i >= 2 && p1[1] == '\n') {
-					i--, p1++;
-				}
-				i--, p1++;
-			} else {
-				efree(retval);
-				return NULL;
-			}
-		} else {
-			*(p2++) = (replace_us_by_ws == *p1 ? '\x20': *p1);
-			i--, p1++, decoded_len++;
-		}
-	}
-
-	*p2 = '\0';
-	ZSTR_LEN(retval) = decoded_len;
-	return retval;
-}
-/* }}} */
-
 #define PHP_QPRINT_MAXL 75
+#define PHP_QPRINT_RUST_FAILURE SIZE_MAX
+
+extern size_t php_quoted_printable_decode_rust(const unsigned char *input, size_t input_len,
+	unsigned char *output, size_t output_capacity, zend_string *output_owner);
+extern size_t php_quot_print_encode_rust(const unsigned char *input, size_t input_len,
+	unsigned char *output, size_t output_capacity, zend_string *output_owner);
 
 PHPAPI zend_string *php_quot_print_encode(const unsigned char *str, size_t length) /* {{{ */
 {
-	zend_ulong lp = 0;
-	unsigned char c, *d;
-	const char *hex = "0123456789ABCDEF";
-	zend_string *ret;
+	zend_string *ret = zend_string_safe_alloc(3,
+		(length + (((3 * length)/(PHP_QPRINT_MAXL-9)) + 1)), 0, 0);
+	size_t encoded_len = php_quot_print_encode_rust(str, length,
+		(unsigned char *) ZSTR_VAL(ret), ZSTR_LEN(ret), ret);
 
-	ret = zend_string_safe_alloc(3, (length + (((3 * length)/(PHP_QPRINT_MAXL-9)) + 1)), 0, 0);
-	d = (unsigned char*)ZSTR_VAL(ret);
-
-	while (length--) {
-		if (((c = *str++) == '\015') && (*str == '\012') && length > 0) {
-			*d++ = '\015';
-			*d++ = *str++;
-			length--;
-			lp = 0;
-		} else {
-			if (iscntrl (c) || (c == 0x7f) || (c & 0x80) || (c == '=') || ((c == ' ') && (*str == '\015'))) {
-				if ((((lp+= 3) > PHP_QPRINT_MAXL) && (c <= 0xbf || c > 0xf4))
-				    || ((c > 0xbf) && (c <= 0xdf) && ((lp + 3) > PHP_QPRINT_MAXL))
-				    || ((c > 0xdf) && (c <= 0xef) && ((lp + 6) > PHP_QPRINT_MAXL))
-				    || ((c > 0xef) && (c <= 0xf4) && ((lp + 9) > PHP_QPRINT_MAXL))) {
-					*d++ = '=';
-					*d++ = '\015';
-					*d++ = '\012';
-					lp = 3;
-				}
-				*d++ = '=';
-				*d++ = hex[c >> 4];
-				*d++ = hex[c & 0xf];
-			} else {
-				if ((++lp) > PHP_QPRINT_MAXL) {
-					*d++ = '=';
-					*d++ = '\015';
-					*d++ = '\012';
-					lp = 1;
-				}
-				*d++ = c;
-			}
-		}
+	if (UNEXPECTED(encoded_len == PHP_QPRINT_RUST_FAILURE)) {
+		zend_error_noreturn(E_ERROR, "Rust quoted-printable encoder output buffer is too small");
 	}
-	*d = '\0';
-	ret = zend_string_truncate(ret, d - (unsigned char*)ZSTR_VAL(ret), 0);
+
+	ZSTR_VAL(ret)[encoded_len] = '\0';
+	ret = zend_string_truncate(ret, encoded_len, 0);
 	return ret;
 }
 /* }}} */
@@ -191,9 +49,7 @@ PHPAPI zend_string *php_quot_print_encode(const unsigned char *str, size_t lengt
 PHP_FUNCTION(quoted_printable_decode)
 {
 	zend_string *arg1;
-	char *str_in;
 	zend_string *str_out;
-	size_t i = 0, j = 0, k;
 	size_t len;
 
 	ZEND_PARSE_PARAMETERS_START(1, 1)
@@ -206,47 +62,14 @@ PHP_FUNCTION(quoted_printable_decode)
 		RETURN_EMPTY_STRING();
 	}
 
-	str_in = ZSTR_VAL(arg1);
 	str_out = zend_string_alloc(len, 0);
-	while (i < len) {
-		switch (str_in[i]) {
-		case '=':
-			if (len - i > 2 &&
-				isxdigit((unsigned char)str_in[i + 1]) &&
-				isxdigit((unsigned char)str_in[i + 2]))
-			{
-				ZSTR_VAL(str_out)[j++] = (php_hex2int((unsigned char)str_in[i + 1]) << 4)
-						+ php_hex2int((unsigned char)str_in[i + 2]);
-				i += 3;
-			} else  /* check for soft line break according to RFC 2045*/ {
-				k = 1;
-				while (k < len - i && ((str_in[i + k] == 32) || (str_in[i + k] == 9))) {
-					/* Possibly, skip spaces/tabs at the end of line */
-					k++;
-				}
-				if (k == len - i) {
-					/* End of line reached */
-					i += k;
-				}
-				else if ((str_in[i + k] == 13) && k + 1 < len - i && (str_in[i + k + 1] == 10)) {
-					/* CRLF */
-					i += k + 2;
-				}
-				else if ((str_in[i + k] == 13) || (str_in[i + k] == 10)) {
-					/* CR or LF */
-					i += k + 1;
-				}
-				else {
-					ZSTR_VAL(str_out)[j++] = str_in[i++];
-				}
-			}
-			break;
-		default:
-			ZSTR_VAL(str_out)[j++] = str_in[i++];
-		}
+	len = php_quoted_printable_decode_rust((unsigned char *) ZSTR_VAL(arg1), len,
+		(unsigned char *) ZSTR_VAL(str_out), ZSTR_LEN(str_out), str_out);
+	if (UNEXPECTED(len == PHP_QPRINT_RUST_FAILURE)) {
+		zend_error_noreturn(E_ERROR, "Rust quoted-printable decoder output buffer is too small");
 	}
-	ZSTR_VAL(str_out)[j] = '\0';
-	ZSTR_LEN(str_out) = j;
+	ZSTR_VAL(str_out)[len] = '\0';
+	ZSTR_LEN(str_out) = len;
 
 	RETVAL_NEW_STR(str_out);
 }

@@ -572,6 +572,33 @@ ZEND_API zend_string *zend_string_concat3(
 	return res;
 }
 
+/* Layout and flag used by Zend/zend_string.rs. */
+static_assert(offsetof(zend_string, gc.refcount) == 0
+	&& offsetof(zend_string, gc.u.type_info) == sizeof(uint32_t)
+	&& offsetof(zend_string, h) == 2 * sizeof(uint32_t)
+	&& offsetof(zend_string, len) == 2 * sizeof(uint32_t) + sizeof(zend_ulong)
+	&& offsetof(zend_string, val) == offsetof(zend_string, len) + sizeof(size_t),
+	"Update RawZendString for the new zend_string layout");
+static_assert((IS_STR_INTERNED << GC_FLAGS_SHIFT) == (1 << 6),
+	"Update the Rust interned string flag");
+
+ZEND_API zend_string *zend_string_alloc_ffi(size_t length)
+{
+	return zend_string_alloc(length, false);
+}
+
+ZEND_API void zend_string_free_ffi(zend_string *string)
+{
+	zend_string_free(string);
+}
+
+#if ZEND_RC_DEBUG
+ZEND_API void zend_string_check_refcount_ffi(zend_string *string)
+{
+	ZEND_RC_MOD_CHECK(&string->gc);
+}
+#endif
+
 /* strlcpy and strlcat are not always intercepted by msan, so we need to do it
  * ourselves. Apply a simple heuristic to determine the platforms that need it.
  * See https://github.com/php/php-src/issues/20002. */
