@@ -21,10 +21,7 @@
 #define YYDEBUG(a, b)
 #define YYFILL(n)
 
-#define NORMAL 0
-#define PRE_RAW 1
-#define RAW 2
-#define INITIAL 3
+/*!types:re2c */
 
 ZEND_EXTERN_MODULE_GLOBALS(phpdbg)
 
@@ -62,6 +59,7 @@ restart:
 	LEX(text) = YYCURSOR;
 
 /*!re2c
+re2c:condenumprefix = "";
 re2c:yyfill:check = 0;
 T_TRUE      'true'
 T_YES       'yes'
@@ -178,6 +176,10 @@ INPUT       ("\\"[#"']|["]("\\\\"|"\\"["]|[^\n\000"])*["]|[']("\\"[']|"\\\\"|[^\
 	yylval->str = estrdup(yytext);
 	yylval->len = yyleng;
 	return T_INPUT;
+}
+
+<RAW>* {
+	return T_UNEXPECTED;
 }
 
 <*>{WS} {
